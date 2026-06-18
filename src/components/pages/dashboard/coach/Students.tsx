@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useMemo } from "react";
+import { createPortal } from "react-dom";
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "../../../../contexts/AuthContext";
 import API_URL from "../../../../config/api";
@@ -626,10 +627,9 @@ const Students: React.FC = () => {
       )}
 
       {/* Create Client Modal */}
-      {showCreateClientModal && (
-        <div className="fixed inset-0 z-[100] overflow-y-auto">
-          <div className="fixed inset-0 bg-black/60 backdrop-blur-sm" onClick={() => setShowCreateClientModal(false)} />
-          <div className="flex min-h-full items-end sm:items-center justify-center p-0 sm:p-4">
+      {showCreateClientModal && createPortal(
+        <div className="fixed inset-0 z-[100] flex items-end sm:items-center justify-center p-0 sm:p-4">
+          <div className="absolute inset-0 bg-black/60 backdrop-blur-sm" onClick={() => setShowCreateClientModal(false)} />
             <div className="relative bg-card border border-border rounded-t-2xl sm:rounded-2xl shadow-2xl w-full max-w-md max-h-[90dvh] overflow-y-auto animate-in slide-in-from-bottom-4 sm:zoom-in-95 fade-in duration-200">
               <div className="p-5 sm:p-6 pb-[max(1.25rem,env(safe-area-inset-bottom))] sm:pb-6">
                 <div className="flex items-center justify-between mb-6">
@@ -763,15 +763,14 @@ const Students: React.FC = () => {
                 </div>
               </div>
             </div>
-          </div>
-        </div>
+          </div>,
+        document.body
       )}
 
       {/* Invite Modal */}
-      {showInviteModal && (
-        <div className="fixed inset-0 z-[100] overflow-y-auto">
-          <div className="fixed inset-0 bg-black/60 backdrop-blur-sm" onClick={() => setShowInviteModal(false)} />
-          <div className="flex min-h-full items-end sm:items-center justify-center p-0 sm:p-4">
+      {showInviteModal && createPortal(
+        <div className="fixed inset-0 z-[100] flex items-end sm:items-center justify-center p-0 sm:p-4">
+          <div className="absolute inset-0 bg-black/60 backdrop-blur-sm" onClick={() => setShowInviteModal(false)} />
             <div className="relative bg-card border border-border rounded-t-2xl sm:rounded-2xl shadow-2xl w-full max-w-md max-h-[90dvh] overflow-y-auto animate-in slide-in-from-bottom-4 sm:zoom-in-95 fade-in duration-200">
             <div className="p-5 sm:p-6 pb-[max(1.25rem,env(safe-area-inset-bottom))] sm:pb-6">
               <div className="flex items-center justify-between mb-6">
@@ -898,8 +897,8 @@ const Students: React.FC = () => {
               </div>
             </div>
           </div>
-          </div>
-        </div>
+        </div>,
+        document.body
       )}
 
       {/* Error Toast */}

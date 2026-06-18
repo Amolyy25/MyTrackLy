@@ -1,6 +1,8 @@
 import React, { useState } from "react";
+import { createPortal } from "react-dom";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { useExercises } from "../../../hooks/useExercises";
+import { useSessionTemplates } from "../../../hooks/useSessionTemplates";
 import {
   useCreateTrainingSession,
   useCreateTrainingSessionForStudent,
@@ -30,6 +32,8 @@ import {
   Save,
   BarChart3,
   Target,
+  ClipboardList,
+  TrendingUp,
 } from "lucide-react";
 
 interface ExerciseForm {
@@ -57,14 +61,34 @@ const NewTrainingSession: React.FC = () => {
   const [exercises, setExercises] = useState<ExerciseForm[]>([]);
   const [showExerciseSelector, setShowExerciseSelector] = useState(false);
   const [customExerciseName, setCustomExerciseName] = useState("");
-  const [showCustomForm, setShowCustomForm] = useState(false);
   const [searchTerm, setSearchTerm] = useState("");
+  // Onglet du sélecteur d'exercices : bibliothèque, perso, ou modèle
+  const [selectorTab, setSelectorTab] = useState<
+    "library" | "custom" | "template"
+  >("library");
+  // Modal "Enregistrer comme modèle"
+  const [showSaveTemplateModal, setShowSaveTemplateModal] = useState(false);
+  const [templateName, setTemplateName] = useState("");
+  const [savingTemplate, setSavingTemplate] = useState(false);
+  const [applyingTemplateId, setApplyingTemplateId] = useState<string | null>(
+    null
+  );
+
+  const isCoach = user?.role === "coach";
 
   const {
     exercises: exerciseLibrary,
     isLoading: exercisesLoading,
     error: exercisesError,
   } = useExercises();
+
+  const {
+    templates,
+    isLoading: templatesLoading,
+    createTemplate,
+    deleteTemplate,
+    prepareTemplate,
+  } = useSessionTemplates();
 
   const {
     createSession: createSessionSelf,
@@ -126,12 +150,89 @@ const NewTrainingSession: React.FC = () => {
     };
     setExercises([...exercises, newExercise]);
     setCustomExerciseName("");
-    setShowCustomForm(false);
+    setSelectorTab("library");
     setShowExerciseSelector(false);
   };
 
   const removeExercise = (index: number) => {
     setExercises(exercises.filter((_, i) => i !== index));
+  };
+
+  // Applique un modèle : récupère les exercices préremplis (reps/séries/poids
+  // incrémentés depuis la dernière séance du client, sinon 6x5) et les ajoute.
+  const applyTemplate = async (templateId: string) => {
+    try {
+      setApplyingTemplateId(templateId);
+      const prepared = await prepareTemplate(templateId, studentIdFromQuery);
+      const newExercises: ExerciseForm[] = prepared.map((ex) => ({
+        exerciseId: ex.exerciseId,
+        exerciseName: ex.exerciseName,
+        sets: ex.sets,
+        repsType: "uniform",
+        repsUniform: ex.repsUniform,
+        repsPerSet: Array(ex.sets).fill(ex.repsUniform),
+        weightKg: ex.weightKg,
+        restSeconds: ex.restSeconds,
+        notes: "",
+        isExpanded: true,
+      }));
+      setExercises((prev) => [...prev, ...newExercises]);
+      setShowExerciseSelector(false);
+      showToast(
+        `Modèle appliqué (${prepared.length} exercice${
+          prepared.length > 1 ? "s" : ""
+        }) 💪`,
+        "success"
+      );
+    } catch (error) {
+      console.error("Error applying template:", error);
+      showToast("Erreur lors de l'application du modèle", "error");
+    } finally {
+      setApplyingTemplateId(null);
+    }
+  };
+
+  // Enregistre la séance en cours comme modèle réutilisable.
+  const saveAsTemplate = async () => {
+    if (!templateName.trim() || exercises.length === 0) return;
+    try {
+      setSavingTemplate(true);
+      await createTemplate(
+        templateName.trim(),
+        exercises.map((ex, i) => ({
+          exerciseId: ex.exerciseId,
+          exerciseName: ex.exerciseName,
+          sets: Number((ex as any).sets) || 6,
+          repsUniform: Number((ex as any).repsUniform) || 5,
+          weightKg: Number((ex as any).weightKg) || 0,
+          restSeconds: Number((ex as any).restSeconds) || 90,
+          orderIndex: i,
+        }))
+      );
+      showToast("Modèle enregistré ✅", "success");
+      setShowSaveTemplateModal(false);
+      setTemplateName("");
+    } catch (error) {
+      console.error("Error saving template:", error);
+      showToast(
+        error instanceof Error
+          ? error.message
+          : "Erreur lors de l'enregistrement du modèle",
+        "error"
+      );
+    } finally {
+      setSavingTemplate(false);
+    }
+  };
+
+  const handleDeleteTemplate = async (templateId: string) => {
+    try {
+      await deleteTemplate(templateId);
+      showToast("Modèle supprimé", "success");
+    } catch (error) {
+      console.error("Error deleting template:", error);
+      showToast("Erreur lors de la suppression du modèle", "error");
+    }
   };
 
   const toggleExerciseExpanded = (index: number) => {
@@ -634,7 +735,7 @@ const NewTrainingSession: React.FC = () => {
                   size="icon"
                   onClick={() => {
                     setShowExerciseSelector(false);
-                    setShowCustomForm(false);
+                    setSelectorTab("library");
                     setCustomExerciseName("");
                     setSearchTerm("");
                   }}
@@ -646,34 +747,112 @@ const NewTrainingSession: React.FC = () => {
             </CardHeader>
             <CardContent className="space-y-4">
               {/* Tabs */}
-              <div className="flex gap-2">
+              <div className="flex gap-1.5 sm:gap-2">
                 <button
                   type="button"
-                  onClick={() => setShowCustomForm(false)}
-                  className={`flex-1 flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg font-medium transition-all ${
-                    !showCustomForm
+                  onClick={() => setSelectorTab("library")}
+                  className={`flex-1 min-w-0 flex items-center justify-center gap-1.5 px-2 py-2.5 rounded-lg text-sm font-medium transition-all ${
+                    selectorTab === "library"
                       ? "bg-primary text-primary-foreground"
                       : "bg-muted text-muted-foreground hover:bg-muted/80"
                   }`}
                 >
-                  <Library className="h-4 w-4" />
-                  Bibliothèque
+                  <Library className="h-4 w-4 flex-shrink-0" />
+                  <span className="truncate">Bibliothèque</span>
                 </button>
                 <button
                   type="button"
-                  onClick={() => setShowCustomForm(true)}
-                  className={`flex-1 flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg font-medium transition-all ${
-                    showCustomForm
+                  onClick={() => setSelectorTab("custom")}
+                  className={`flex-1 min-w-0 flex items-center justify-center gap-1.5 px-2 py-2.5 rounded-lg text-sm font-medium transition-all ${
+                    selectorTab === "custom"
                       ? "bg-primary text-primary-foreground"
                       : "bg-muted text-muted-foreground hover:bg-muted/80"
                   }`}
                 >
-                  <Sparkles className="h-4 w-4" />
-                  Personnalisé
+                  <Sparkles className="h-4 w-4 flex-shrink-0" />
+                  <span className="truncate">Perso</span>
                 </button>
+                {isCoach && (
+                  <button
+                    type="button"
+                    onClick={() => setSelectorTab("template")}
+                    className={`flex-1 min-w-0 flex items-center justify-center gap-1.5 px-2 py-2.5 rounded-lg text-sm font-medium transition-all ${
+                      selectorTab === "template"
+                        ? "bg-primary text-primary-foreground"
+                        : "bg-muted text-muted-foreground hover:bg-muted/80"
+                    }`}
+                  >
+                    <ClipboardList className="h-4 w-4 flex-shrink-0" />
+                    <span className="truncate">Modèle</span>
+                  </button>
+                )}
               </div>
 
-              {showCustomForm ? (
+              {selectorTab === "template" ? (
+                <div className="space-y-3">
+                  <p className="text-sm text-muted-foreground">
+                    Appliquez un modèle : les reps, séries et poids sont repris
+                    de la dernière séance{" "}
+                    {studentIdFromQuery ? "de ce client" : "vôtre"} pour chaque
+                    exercice, puis incrémentés (+1 rep). Sans historique : 6
+                    séries de 5 reps.
+                  </p>
+                  {templatesLoading ? (
+                    <LoadingSpinner
+                      message="Chargement..."
+                      fullScreen={false}
+                      size="sm"
+                    />
+                  ) : templates.length === 0 ? (
+                    <div className="text-center py-8 text-muted-foreground text-sm">
+                      Aucun modèle pour l'instant. Ajoutez des exercices à votre
+                      séance puis cliquez sur «&nbsp;Enregistrer comme
+                      modèle&nbsp;» pour en créer un.
+                    </div>
+                  ) : (
+                    <div className="space-y-2 max-h-64 overflow-y-auto">
+                      {templates.map((tpl) => (
+                        <div
+                          key={tpl.id}
+                          className="flex items-center justify-between gap-2 p-3 bg-muted/50 hover:bg-muted border border-border rounded-lg transition-colors"
+                        >
+                          <button
+                            type="button"
+                            onClick={() => applyTemplate(tpl.id)}
+                            disabled={applyingTemplateId === tpl.id}
+                            className="flex items-center gap-2 min-w-0 text-left flex-1 disabled:opacity-60"
+                          >
+                            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary/10 flex-shrink-0">
+                              <ClipboardList className="h-4 w-4 text-primary" />
+                            </div>
+                            <div className="min-w-0">
+                              <p className="font-medium text-foreground truncate">
+                                {tpl.name}
+                              </p>
+                              <p className="text-xs text-muted-foreground">
+                                {tpl.exercises.length} exercice
+                                {tpl.exercises.length > 1 ? "s" : ""}
+                                {applyingTemplateId === tpl.id
+                                  ? " • application..."
+                                  : ""}
+                              </p>
+                            </div>
+                          </button>
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="icon"
+                            className="h-8 w-8 text-muted-foreground hover:text-destructive hover:bg-destructive/10 flex-shrink-0"
+                            onClick={() => handleDeleteTemplate(tpl.id)}
+                          >
+                            <Trash2 className="h-4 w-4" />
+                          </Button>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              ) : selectorTab === "custom" ? (
                 <div className="space-y-3">
                   <input
                     type="text"
@@ -851,6 +1030,18 @@ const NewTrainingSession: React.FC = () => {
           </div>
         )}
 
+        {/* Enregistrer comme modèle (coach) */}
+        {isCoach && exercises.length > 0 && (
+          <button
+            type="button"
+            onClick={() => setShowSaveTemplateModal(true)}
+            className="w-full flex items-center justify-center gap-2 px-4 py-3 rounded-xl border border-dashed border-primary/40 text-primary hover:bg-primary/5 transition-colors font-medium"
+          >
+            <ClipboardList className="h-4 w-4" />
+            Enregistrer comme modèle
+          </button>
+        )}
+
         {/* Submit Buttons */}
         <div className="flex gap-3 sticky bottom-4">
           <Button
@@ -880,6 +1071,104 @@ const NewTrainingSession: React.FC = () => {
           </Button>
         </div>
       </form>
+
+      {/* Modal : Enregistrer comme modèle */}
+      {showSaveTemplateModal && createPortal(
+        <div className="fixed inset-0 z-[100] flex items-end sm:items-center justify-center p-0 sm:p-4">
+          <div
+            className="absolute inset-0 bg-black/60 backdrop-blur-sm"
+            onClick={() => setShowSaveTemplateModal(false)}
+          />
+          <div className="relative bg-card border border-border rounded-t-2xl sm:rounded-2xl shadow-2xl w-full max-w-md max-h-[90dvh] overflow-y-auto animate-in slide-in-from-bottom-4 sm:zoom-in-95 fade-in duration-200">
+            <div className="p-5 sm:p-6 pb-[max(1.25rem,env(safe-area-inset-bottom))] sm:pb-6">
+              <div className="flex items-center justify-between mb-5">
+                <div className="flex items-center gap-3">
+                  <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-gradient-to-br from-primary/20 to-primary/10">
+                    <ClipboardList className="h-5 w-5 text-primary" />
+                  </div>
+                  <div>
+                    <h2 className="text-lg font-bold text-foreground">
+                      Enregistrer comme modèle
+                    </h2>
+                    <p className="text-sm text-muted-foreground">
+                      {exercises.length} exercice
+                      {exercises.length > 1 ? "s" : ""}
+                    </p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setShowSaveTemplateModal(false)}
+                  className="p-2 rounded-lg hover:bg-muted transition-colors"
+                >
+                  <X className="h-5 w-5 text-muted-foreground" />
+                </button>
+              </div>
+
+              <div className="space-y-4">
+                <div>
+                  <label className="block text-sm font-medium text-foreground mb-1.5">
+                    Nom du modèle <span className="text-destructive">*</span>
+                  </label>
+                  <input
+                    type="text"
+                    value={templateName}
+                    onChange={(e) => setTemplateName(e.target.value)}
+                    placeholder="Ex : Push lourd, Jambes, Full body..."
+                    autoFocus
+                    onKeyPress={(e) => {
+                      if (e.key === "Enter") {
+                        e.preventDefault();
+                        saveAsTemplate();
+                      }
+                    }}
+                    className="w-full px-4 py-2.5 bg-background border border-border rounded-xl focus:ring-2 focus:ring-primary/20 focus:border-primary text-foreground transition-all"
+                  />
+                </div>
+
+                <div className="flex items-start gap-3 p-4 rounded-xl bg-primary/5 border border-primary/20">
+                  <TrendingUp className="h-4 w-4 text-primary flex-shrink-0 mt-0.5" />
+                  <p className="text-sm text-muted-foreground">
+                    À chaque réutilisation, les reps, séries et poids seront
+                    repris de la dernière séance du client puis incrémentés
+                    automatiquement.
+                  </p>
+                </div>
+              </div>
+
+              <div className="flex gap-3 mt-6">
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="flex-1 rounded-xl h-11"
+                  onClick={() => setShowSaveTemplateModal(false)}
+                >
+                  Annuler
+                </Button>
+                <Button
+                  type="button"
+                  className="flex-1 rounded-xl h-11 gap-2 bg-gradient-to-r from-primary to-primary/80"
+                  onClick={saveAsTemplate}
+                  disabled={savingTemplate || !templateName.trim()}
+                >
+                  {savingTemplate ? (
+                    <>
+                      <div className="h-4 w-4 animate-spin rounded-full border-2 border-current border-t-transparent" />
+                      Enregistrement...
+                    </>
+                  ) : (
+                    <>
+                      <Save className="h-4 w-4" />
+                      Enregistrer
+                    </>
+                  )}
+                </Button>
+              </div>
+            </div>
+          </div>
+        </div>,
+        document.body
+      )}
     </div>
   );
 };

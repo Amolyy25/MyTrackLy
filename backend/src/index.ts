@@ -15,6 +15,7 @@ import calendarRoutes from "./routes/calendarRoutes";
 import availabilityRoutes from "./routes/availabilityRoutes";
 import statsRoutes from "./routes/statsRoutes";
 import coachNoteRoutes from "./routes/coachNoteRoutes";
+import sessionTemplateRoutes from "./routes/sessionTemplateRoutes";
 import stripeRoutes from "./routes/stripeRoutes";
 import { initStreakCron } from "./cron/streakJob";
 import { initReminderCron } from "./cron/reminderJob";
@@ -85,6 +86,7 @@ app.use("/api/calendar", calendarRoutes);
 app.use("/api/availability", availabilityRoutes);
 app.use("/api/stats", statsRoutes);
 app.use("/api/coach-notes", coachNoteRoutes);
+app.use("/api/session-templates", sessionTemplateRoutes);
 app.use("/api/training-plans", authenticateToken, trainingPlanRoutes);
 app.get("/", (req, res) => {
   res.json({ message: "API fonctionnel" });

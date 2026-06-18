@@ -61,6 +61,38 @@ export interface TrainingSession {
   updatedAt: string;
 }
 
+// Modèle de séance préfait (créé par un coach, réutilisable)
+export interface SessionTemplateExercise {
+  id?: string;
+  exerciseId?: string | null;
+  exerciseName: string;
+  defaultSets: number;
+  defaultReps: number;
+  defaultWeightKg?: number | null;
+  restSeconds?: number | null;
+  orderIndex: number;
+}
+
+export interface SessionTemplate {
+  id: string;
+  coachId: string;
+  name: string;
+  exercises: SessionTemplateExercise[];
+  createdAt: string;
+  updatedAt: string;
+}
+
+// Exercice préparé renvoyé par /session-templates/:id/prepare
+export interface PreparedTemplateExercise {
+  exerciseId: string;
+  exerciseName: string;
+  sets: number;
+  repsUniform: number;
+  weightKg: number;
+  restSeconds: number;
+  fromHistory: boolean;
+}
+
 export interface Measurement {
   id: string;
   userId: string;
