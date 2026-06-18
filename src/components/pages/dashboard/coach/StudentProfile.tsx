@@ -232,28 +232,28 @@ const StudentProfile: React.FC = () => {
       <Card className="border-border/50 bg-card overflow-hidden">
         <div className="h-2 bg-gradient-to-r from-primary via-violet-500 to-fuchsia-500" />
         <CardContent className="p-6">
-          <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
-            <div className="flex items-center gap-4">
-              <Avatar className="h-16 w-16 border-2 border-primary/20">
+          <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+            <div className="flex items-center gap-4 min-w-0">
+              <Avatar className="h-16 w-16 flex-shrink-0 border-2 border-primary/20">
                 <AvatarFallback className={`text-xl ${student.isVirtual ? "bg-gradient-to-br from-violet-400 to-fuchsia-500" : "bg-gradient-to-br from-primary to-violet-500"} text-white font-bold`}>
                   {student.name.charAt(0).toUpperCase()}
                 </AvatarFallback>
               </Avatar>
-              <div>
-                <div className="flex items-center gap-3">
-                  <h1 className="text-2xl font-bold text-foreground">{student.name}</h1>
-                  <div className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium border ${student.isVirtual ? "bg-violet-500/10 text-violet-600 border-violet-500/20" : "bg-emerald-500/10 text-emerald-600 border-emerald-500/20"}`}>
+              <div className="min-w-0">
+                <div className="flex flex-wrap items-center gap-2">
+                  <h1 className="text-2xl font-bold text-foreground break-words">{student.name}</h1>
+                  <div className={`inline-flex flex-shrink-0 items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium border whitespace-nowrap ${student.isVirtual ? "bg-violet-500/10 text-violet-600 border-violet-500/20" : "bg-emerald-500/10 text-emerald-600 border-emerald-500/20"}`}>
                     {student.isVirtual ? <Ghost className="h-3 w-3" /> : <Shield className="h-3 w-3" />}
                     {student.isVirtual ? "Fiche client" : "Actif"}
                   </div>
                 </div>
-                <p className="text-muted-foreground">{student.email}</p>
-                <div className="flex items-center gap-3 mt-2">
-                  <div className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium border ${getGoalColor(student.goalType)}`}>
+                <p className="text-muted-foreground break-all">{student.email}</p>
+                <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 mt-2">
+                  <div className={`inline-flex flex-shrink-0 items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium border whitespace-nowrap ${getGoalColor(student.goalType)}`}>
                     <Target className="h-3 w-3" />
                     {getGoalLabel(student.goalType)}
                   </div>
-                  <div className="flex items-center gap-1 text-xs text-muted-foreground">
+                  <div className="flex items-center gap-1 text-xs text-muted-foreground whitespace-nowrap">
                     {student.allowEmails ? (
                       <Mail className="h-3.5 w-3.5 text-primary" />
                     ) : (
@@ -261,53 +261,53 @@ const StudentProfile: React.FC = () => {
                     )}
                     {student.allowEmails ? "Emails activés" : "Emails désactivés"}
                   </div>
-                  <div className="flex items-center gap-1 text-xs text-muted-foreground">
+                  <div className="flex items-center gap-1 text-xs text-muted-foreground whitespace-nowrap">
                     <Calendar className="h-3.5 w-3.5" />
                     Depuis le {new Date(student.createdAt).toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric" })}
                   </div>
                 </div>
               </div>
             </div>
-            <div className="grid grid-cols-2 sm:flex sm:flex-wrap gap-2">
+            <div className="flex flex-col sm:flex-row sm:flex-wrap gap-2 lg:flex-shrink-0">
               <Button
                 variant="outline"
                 size="sm"
-                className="rounded-xl gap-2 h-10 sm:h-9"
+                className="rounded-xl gap-2 h-10 w-full sm:w-auto justify-start sm:justify-center whitespace-nowrap"
                 onClick={() =>
                   navigate(`/dashboard/training/new?studentId=${student.id}`)
                 }
               >
                 <Dumbbell className="h-4 w-4 flex-shrink-0" />
-                <span className="truncate">Créer une séance</span>
+                Créer une séance
               </Button>
               <Button
                 variant="outline"
                 size="sm"
-                className="rounded-xl gap-2 h-10 sm:h-9"
+                className="rounded-xl gap-2 h-10 w-full sm:w-auto justify-start sm:justify-center whitespace-nowrap"
                 onClick={() => setShowMeasurementModal(true)}
               >
                 <Scale className="h-4 w-4 flex-shrink-0" />
-                <span className="truncate">Ajouter une mensuration</span>
+                Ajouter une mensuration
               </Button>
               {student.isVirtual && (
                 <Button
                   variant="outline"
                   size="sm"
-                  className="rounded-xl gap-2 h-10 sm:h-9"
+                  className="rounded-xl gap-2 h-10 w-full sm:w-auto justify-start sm:justify-center whitespace-nowrap"
                   onClick={openEditModal}
                 >
                   <Edit3 className="h-4 w-4 flex-shrink-0" />
-                  <span className="truncate">Modifier la fiche</span>
+                  Modifier la fiche
                 </Button>
               )}
               <Button
                 variant="outline"
                 size="sm"
-                className="rounded-xl gap-2 h-10 sm:h-9 border-destructive/30 text-destructive hover:bg-destructive/10"
+                className="rounded-xl gap-2 h-10 w-full sm:w-auto justify-start sm:justify-center whitespace-nowrap border-destructive/30 text-destructive hover:bg-destructive/10"
                 onClick={() => setShowStopFollowModal(true)}
               >
                 <UserX className="h-4 w-4 flex-shrink-0" />
-                <span className="truncate">Arrêter le suivi</span>
+                Arrêter le suivi
               </Button>
             </div>
           </div>

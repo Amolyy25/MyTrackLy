@@ -35,6 +35,7 @@ model User {
   passwordResetTokens  PasswordResetToken[] // Tokens de reset de mot de passe
   trainingPlans        TrainingPlan[]       @relation("UserTrainingPlans")
   coachCreatedPlans    TrainingPlan[]       @relation("CoachCreatedPlans")
+  sessionTemplates     SessionTemplate[]    @relation("CoachTemplates") // Modèles de séance créés par le coach
 
   // Notes privées du coach sur cet élève
   coachNotes           CoachNote[]          @relation("StudentNotes")
@@ -124,6 +125,7 @@ model Exercise {
   createdBy     User?             @relation(fields: [createdByUserId], references: [id], onDelete: SetNull)
   sessions      SessionExercise[]
   planExercises PlanExercise[]
+  templateExercises SessionTemplateExercise[]
   createdAt     DateTime          @default(now()) @map("created_at")
 
   @@map("exercises")
@@ -147,6 +149,39 @@ model SessionExercise {
 
   @@map("session_exercises")
   @@index([sessionId])
+}
+
+// Modèle de séance préfait, créé par un coach et réutilisable sur ses clients.
+// À l'application, les reps/séries/poids sont repris de la dernière séance du client
+// pour cet exercice puis incrémentés (reps +1). Sans historique : 6 séries de 5 reps.
+model SessionTemplate {
+  id          String                    @id @default(uuid())
+  coachId     String                    @map("coach_id")
+  coach       User                      @relation("CoachTemplates", fields: [coachId], references: [id], onDelete: Cascade)
+  name        String
+  exercises   SessionTemplateExercise[]
+  createdAt   DateTime                  @default(now()) @map("created_at")
+  updatedAt   DateTime                  @updatedAt @map("updated_at")
+
+  @@map("session_templates")
+  @@index([coachId])
+}
+
+model SessionTemplateExercise {
+  id              String          @id @default(uuid())
+  templateId      String          @map("template_id")
+  template        SessionTemplate @relation(fields: [templateId], references: [id], onDelete: Cascade)
+  exerciseId      String?         @map("exercise_id") // null pour les exercices custom (résolus par nom)
+  exercise        Exercise?       @relation(fields: [exerciseId], references: [id], onDelete: SetNull)
+  exerciseName    String          @map("exercise_name") // snapshot du nom (gère library + custom)
+  defaultSets     Int             @default(6) @map("default_sets")
+  defaultReps     Int             @default(5) @map("default_reps")
+  defaultWeightKg Float?          @map("default_weight_kg")
+  restSeconds     Int?            @map("rest_seconds")
+  orderIndex      Int             @map("order_index")
+
+  @@map("session_template_exercises")
+  @@index([templateId])
 }
 
 model Measurement {
